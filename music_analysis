@@ -1,0 +1,34 @@
+SELECT *
+FROM billboard_table
+LIMIT 10;
+
+/*
+Artists with the most top 10 songs in billboard history.
+Last year in top 10 for the artist.
+Number of songs in rank 1.
+Best positioned song for each artist.
+*/
+
+WITH best_song_rank AS (
+    SELECT artist, rank, song
+    FROM billboard_table
+    WHERE (artist, rank) IN (
+        SELECT artist, MIN(rank)
+        FROM billboard_table
+        GROUP BY artist
+    )
+)
+
+SELECT
+    bt.artist,
+    COUNT(*) AS songs_in_top_10,
+    MAX(bt.year) AS last_year_in_top_10,
+    COUNT(CASE WHEN bt.rank = 1 THEN 1 END) AS number_of_number_ones,
+    MIN(bt.rank) AS best_rank_reached,
+    bsr.song AS best_song
+FROM billboard_table AS bt
+LEFT JOIN best_song_rank AS bsr 
+    ON bt.artist = bsr.artist
+GROUP BY bt.artist, bsr.song
+ORDER BY songs_in_top_10 DESC
+

@@ -1,0 +1,76 @@
+/*
+1. what are the top-paying jobs for my role? sub tabla de job_postings_fact con company_dim para mostrar el nombre de la empresa y ordenado por salario promedio anual de mayor a menor, limitando a los 100 primeros resultados.
+2. what are the skills required for these top-paying roles? 
+3. what are the most in-demand skills for my role?
+4. what are the top skills based on salary for my role?
+5. what are the most optimal skills to learn? (high demand and high paying)
+*/
+
+
+ /*
+SELECT
+    cd.name AS company_name,
+    jp.salary_year_avg AS average_salary,
+    skills.skill_name AS required_skills,
+    jp.job_location
+FROM job_postings_fact as jp
+LEFT JOIN company_dim as cd
+    ON jp.company_id = cd.company_id
+INNER JOIN skills 
+    ON jp.job_id = skills.job_id
+WHERE jp.job_title_short = 'Data Analyst'
+    AND jp.salary_year_avg IS NOT NULL
+    AND (jp.job_work_from_home = TRUE
+    OR jp.job_country = 'Argentina')
+ORDER BY jp.salary_year_avg DESC
+LIMIT 100;
+*/
+
+WITH skills AS (--subconsulta para obtener los nombres de las habilidades asociadas a cada trabajo
+    SELECT
+        sd.skills AS skill_name,
+        sjd.job_id
+    FROM skills_job_dim AS sjd
+    LEFT JOIN skills_dim AS sd
+        ON sjd.skill_id = sd.skill_id
+)
+
+top_jobs AS (
+    SELECT
+        cd.name AS company_name,
+        jp.salary_year_avg AS average_salary,
+        skills.skill_name,
+        jp.job_location
+    FROM job_postings_fact as jp
+    LEFT JOIN company_dim as cd
+        ON jp.company_id = cd.company_id
+    INNER JOIN skills 
+        ON jp.job_id = skills.job_id
+    WHERE jp.job_title_short = 'Data Analyst'
+        AND jp.salary_year_avg IS NOT NULL
+        AND (jp.job_work_from_home = TRUE
+        OR jp.job_country = 'Argentina')
+    ORDER BY jp.salary_year_avg DESC
+)
+
+-- Most optimal skills to learn: high demand and high paying (composite score)
+SELECT
+    skill,
+    skill_demand,
+    ROUND((skill_demand * 100.0 / SUM(skill_demand) OVER ()),2) AS demand_percentage,
+    avg_salary_for_skill,
+    -- Composite score: multiply normalized demand and normalized salary
+    ROUND(
+        (skill_demand * 1.0 / MAX(skill_demand) OVER ()) *
+        (avg_salary_for_skill * 1.0 / MAX(avg_salary_for_skill) OVER ()), 4
+    ) AS optimal_score
+FROM (
+    SELECT
+        top_jobs.skill_name AS skill,
+        COUNT(*) AS skill_demand,
+        AVG(top_jobs.average_salary) AS avg_salary_for_skill
+    FROM top_jobs
+    WHERE top_jobs.skill_name IS NOT NULL
+    GROUP BY top_jobs.skill_name
+) AS skill_stats
+ORDER BY optimal_score DESC, skill_demand DESC, avg_salary_for_skill DESC;

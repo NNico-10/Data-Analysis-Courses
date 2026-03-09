@@ -1,0 +1,18 @@
+/*
+4. what are the top skills based on salary for my role?
+*/
+
+SELECT 
+    sd.skills AS skill_name,
+    ROUND(AVG(jp.salary_year_avg),0) AS avg_salary
+From job_postings_fact as jp
+INNER JOIN skills_job_dim AS sjd ON jp.job_id = sjd.job_id
+INNER JOIN skills_dim AS sd ON sjd.skill_id = sd.skill_id
+WHERE 
+    jp.job_title_short = 'Data Analyst'
+    AND jp.salary_year_avg IS NOT NULL
+GROUP BY
+    sd.skills
+ORDER BY
+    avg_salary DESC
+LIMIT 25;
